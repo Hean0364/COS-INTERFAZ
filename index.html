@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Print Server Dashboard</title>
+
+  <!-- Fuente y librerías -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+  <link rel="stylesheet" href="style.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand">
+      <i class="fa-solid fa-print"></i>
+      <span>PrintSvr</span>
+    </div>
+
+    <!-- Tabs principales -->
+    <nav class="tabs" role="tablist" aria-label="Secciones">
+      <button class="tab active" data-tab="dashboard" role="tab" aria-selected="true" aria-controls="dashboard-content">
+        <i class="fa-solid fa-gauge-high"></i> <span>Dashboard</span>
+      </button>
+      <button class="tab" data-tab="users" role="tab" aria-selected="false" aria-controls="users-content">
+        <i class="fa-solid fa-users"></i> <span>Usuarios</span>
+      </button>
+      <button class="tab" data-tab="printers" role="tab" aria-selected="false" aria-controls="printers-content">
+        <i class="fa-solid fa-server"></i> <span>Impresoras</span>
+      </button>
+      <button class="tab" data-tab="history" role="tab" aria-selected="false" aria-controls="history-content">
+        <i class="fa-solid fa-clock-rotate-left"></i> <span>Historial</span>
+      </button>
+    </nav>
+
+    <div class="status" id="connection-status" data-state="idle">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="status-text">Esperando API</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- DASHBOARD (Global) -->
+    <section id="dashboard-content" class="panel active" role="tabpanel">
+      <h1 class="panel-title">Dashboard General</h1>
+      <p class="panel-subtitle">Resumen combinado de todas las impresoras.</p>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Páginas Totales</div>
+          <div class="stat-value" id="total-pages">--</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Trabajos Totales</div>
+          <div class="stat-value" id="total-jobs">--</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Impresoras Activas</div>
+          <div class="stat-value" id="active-printers">--</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Uso por usuario (todas)</h3>
+          <button id="refresh-chart-global" class="btn-ghost" title="Actualizar"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-users-global" height="120"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- USUARIOS (con filtro por impresora) -->
+    <section id="users-content" class="panel" role="tabpanel" aria-hidden="true">
+      <h1 class="panel-title">Gestión de Usuarios y Cuotas</h1>
+      <p class="panel-subtitle">Consulta y ajusta el consumo por impresora o global.</p>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Cuota por usuario</h3>
+          <div class="row">
+            <select id="user-printer-filter" class="input" aria-label="Filtrar por impresora">
+              <option value="ALL">Todas las impresoras</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <select id="user-quota-select" class="input" aria-label="Seleccionar usuario">
+            <option value="">Seleccione un usuario…</option>
+          </select>
+          <button class="btn-primary" id="set-quota-btn"><i class="fa-solid fa-sliders"></i> Ajustar cuota</button>
+        </div>
+
+        <div class="quota">
+          <div class="quota-text" id="quota-text">-- / -- páginas</div>
+          <div class="progress">
+            <div id="quota-bar" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- IMPRESORAS (subpestañas dinámicas: Todas + cada impresora) -->
+    <section id="printers-content" class="panel" role="tabpanel" aria-hidden="true">
+      <h1 class="panel-title">Impresoras</h1>
+      <p class="panel-subtitle">Administra un servidor con varias impresoras.</p>
+
+      <!-- Subtabs inyectadas por JS -->
+      <nav id="printer-tabs" class="subtabs" role="tablist" aria-label="Impresoras"></nav>
+
+      <!-- Paneles de impresoras inyectados por JS -->
+      <div id="printer-panels"></div>
+    </section>
+
+    <!-- HISTORIAL (con filtro por impresora) -->
+    <section id="history-content" class="panel" role="tabpanel" aria-hidden="true">
+      <h1 class="panel-title">Historial de Trabajos</h1>
+      <p class="panel-subtitle">Filtra por impresora o revisa todo el servidor.</p>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Trabajos</h3>
+          <div class="row">
+            <select id="jobs-printer-filter" class="input" aria-label="Filtrar trabajos por impresora">
+              <option value="ALL">Todas las impresoras</option>
+            </select>
+            <input id="jobs-search" class="input" type="search" placeholder="Buscar por usuario o documento…"/>
+          </div>
+        </div>
+
+        <div class="table">
+          <table id="jobs-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Impresora</th>
+                <th>Usuario</th>
+                <th>Documento</th>
+                <th>Páginas</th>
+                <th>Fecha</th>
+              </tr>
+            </thead>
+            <tbody id="jobs-table-body">
+              <tr><td colspan="6">Cargando…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>
